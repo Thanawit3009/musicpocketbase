@@ -3,7 +3,7 @@ import 'pb.dart';
 import 'models.dart';
 import 'track_edit_page.dart';
 import 'track_create_page.dart';
-import 'util.dart'; // 👈 เพิ่มบรรทัดนี้
+import 'util.dart';
 
 class TracksListPage extends StatefulWidget {
   const TracksListPage({super.key});
@@ -46,6 +46,36 @@ class _TracksListPageState extends State<TracksListPage> {
     setState(() {}); // รีเฟรชเสมอหลังกลับจากหน้า Create
   }
 
+  /// แสดงรูปปกเฉพาะเมื่อมี cover เท่านั้น
+  /// ถ้าไม่มี/โหลดพลาด → แสดงไอคอนเพลงแทน และไม่ให้ error แดงโผล่
+  Widget _leadingFor(Track t) {
+    if (t.cover == null || t.cover!.isEmpty) {
+      return const Icon(Icons.music_note);
+    }
+
+    final url = fileUrl(
+      collectionId: t.collectionId,
+      recordId: t.id,
+      fileName: t.cover!,
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Image.network(
+        // cache-buster กันรูปค้าง cache เวลาเพิ่งอัปเดต
+        '$url?v=${DateTime.now().millisecondsSinceEpoch}',
+        width: 56,
+        height: 56,
+        fit: BoxFit.cover,
+        // ถ้าโหลดรูปพลาดให้แสดงไอคอนแทน (ไม่แสดง error bar สีแดง)
+        errorBuilder: (_, __, ___) => const Icon(Icons.music_note),
+        // ระหว่างโหลดให้วางกล่องเปล่าไว้กันกระตุก
+        loadingBuilder: (_, child, progress) =>
+            progress == null ? child : const SizedBox(width: 56, height: 56),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -79,24 +109,12 @@ class _TracksListPageState extends State<TracksListPage> {
               final durationMin = (t.durationSec / 60).toStringAsFixed(1);
 
               return ListTile(
-                leading: (t.cover != null)
-                    ? Image.network(
-                        fileUrl(
-                          collectionId: t.collectionId,
-                          recordId: t.id,
-                          fileName: t.cover!,
-                        ),
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                      )
-                    : const Icon(Icons.music_note),
+                leading: _leadingFor(t),
                 title: Text(t.title),
                 subtitle:
                     Text('${t.artist} • ${t.genre ?? '-'} • ${durationMin}m'),
                 trailing: IconButton(
-                  icon:
-                      const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                   onPressed: () => _delete(t.id),
                   tooltip: 'Delete',
                 ),
